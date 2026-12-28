@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}</style>
+<title>MoFilter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: deep-water hero band with tabs, then one working column per tab (form + live quote side by side on wide screens). */
+:root{
+  --bg:#F2F9FB; --surface:#FFFFFF; --surface-2:#E8F4F8; --ink:#0B2A3C; --muted:#4D6878; --line:#D3E6ED;
+  --accent:#076A8E; --accent-ink:#FFFFFF; --aqua:#2EC4B6; --aqua-soft:#D8F5F1;
+  --deep-1:#021A2C; --deep-2:#06405A; --deep-3:#0B7389; --hero-ink:#EAFBFF;
+  --good:#16865C; --good-soft:#DDF3EA; --warn:#A86F00; --warn-soft:#FBF0D6; --bad:#B8392F; --bad-soft:#F9E2DF;
+  --water:#5BC8E8; --water-2:#2FA6CF;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#06161F; --surface:#0C2230; --surface-2:#10303F; --ink:#E2F3F8; --muted:#93B2C0; --line:#1C3D4D;
+  --accent:#2BA3CC; --accent-ink:#04202C; --aqua:#4FE0CF; --aqua-soft:#0F3A3A;
+  --deep-1:#010C15; --deep-2:#042534; --deep-3:#075365; --hero-ink:#E2F7FC;
+  --good:#4CCB94; --good-soft:#0F3528; --warn:#E9B84E; --warn-soft:#3A2D0E; --bad:#F08479; --bad-soft:#3D1A17;
+  --water:#3AAFD6; --water-2:#1E86AE; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#06161F; --surface:#0C2230; --surface-2:#10303F; --ink:#E2F3F8; --muted:#93B2C0; --line:#1C3D4D;
+  --accent:#2BA3CC; --accent-ink:#04202C; --aqua:#4FE0CF; --aqua-soft:#0F3A3A;
+  --deep-1:#010C15; --deep-2:#042534; --deep-3:#075365; --hero-ink:#E2F7FC;
+  --good:#4CCB94; --good-soft:#0F3528; --warn:#E9B84E; --warn-soft:#3A2D0E; --bad:#F08479; --bad-soft:#3D1A17;
+  --water:#3AAFD6; --water-2:#1E86AE; color-scheme:dark;}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+
+/* Hero */
+.hero{margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);
+  background:linear-gradient(135deg,var(--deep-1) 0%,var(--deep-2) 55%,var(--deep-3) 100%);color:var(--hero-ink);position:relative;overflow:hidden}
+.hero-in{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 0;position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{flex:none}
+.brand h1{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.brand h1 span{color:var(--aqua)}
+.tag{margin:6px 0 0;max-width:60ch;opacity:.88;font-size:15px}
+.promise{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 18px}
+.promise span{font-size:12.5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs button{background:none;border:0;color:var(--hero-ink);opacity:.78;padding:12px 16px 14px;font-weight:700;cursor:pointer;border-radius:12px 12px 0 0;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--bg);color:var(--ink);opacity:1}
+.tabs .count{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--aqua);color:#04202C;font-size:12px}
+.waves{position:absolute;right:-40px;top:-10px;width:520px;opacity:.16;pointer-events:none}
+
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 48px}
+.banner{border-radius:var(--r);padding:12px 14px;margin-bottom:18px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--line);font-size:14px}
+.banner.info{background:var(--aqua-soft)}
+
+/* Order layout */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media (max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:14px}
+.step{display:grid;gap:14px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.steps{display:grid;gap:16px}
+.step-h{display:flex;align-items:baseline;gap:10px}
+.step-h b{font-family:var(--f-mono);font-size:12px;color:var(--accent);letter-spacing:.06em}
+.step-h h2{font-size:19px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+label.f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--muted)}
+label.f > span.hint{font-weight:400}
+input[type=text],input[type=tel],input[type=number],input[type=date],input[type=url],select,textarea{
+  width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font-weight:500;min-width:0}
+textarea{resize:vertical;min-height:64px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);padding:7px 12px;border-radius:999px;cursor:pointer;font-weight:700;font-size:13.5px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.litre-line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.litre-line input[type=number]{width:130px;font-size:22px;font-family:var(--f-mono);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.opt{position:relative;display:block;cursor:pointer}
+.opt input{position:absolute;opacity:0;inset:0}
+.opt span{display:grid;gap:2px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);height:100%}
+.opt span b{font-size:14.5px}
+.opt span small{color:var(--muted);font-size:12.5px}
+.opt input:checked + span{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
+.opt input:focus-visible + span{outline:3px solid var(--aqua);outline-offset:2px}
+.note{font-size:13px;color:var(--muted)}
+.warnline{font-size:13px;color:var(--warn);font-weight:700}
+.errline{font-size:13.5px;color:var(--bad);font-weight:700}
+
+/* Quote */
+.quote{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);display:grid;gap:16px}
+.tankbox{display:flex;gap:16px;align-items:center}
+.tankbox .big{font-family:var(--f-display);font-size:40px;font-weight:800;line-height:1}
+.tankbox .big small{font-size:16px;font-weight:700;color:var(--muted)}
+.lines{display:grid;gap:6px;font-size:14px}
+.lines div{display:flex;justify-content:space-between;gap:12px}
+.lines div span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.lines .tot{border-top:1px dashed var(--line);padding-top:10px;margin-top:4px;font-size:18px;font-family:var(--f-display);font-weight:800}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink);text-decoration:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.full{width:100%}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}
+.btn.good{background:var(--good);color:#fff}
+.btn.bad{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.safety-mini{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.safety-mini div{display:flex;gap:8px}
+.safety-mini svg{flex:none;margin-top:2px}
+
+/* Orders */
+.sec-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.sec-h h2{font-size:24px}
+.olist{display:grid;gap:14px}
+.ocard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:grid;gap:14px;min-width:0}
+.ocard.attn{box-shadow:inset 4px 0 0 var(--warn)}
+.ohead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.ohead h3{font-size:18px}
+.oid{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--surface-2);color:var(--ink);white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.new{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.pill.confirmed{color:var(--deep-3);background:var(--aqua-soft)}
+.pill.en_route,.pill.refilling{color:var(--warn);background:var(--warn-soft)}
+.pill.delivered{color:var(--good);background:var(--good-soft)}
+.pill.cancelled{color:var(--bad);background:var(--bad-soft)}
+.pill.paid{color:var(--good);background:var(--good-soft)}
+.pill.unpaid{color:var(--warn);background:var(--warn-soft)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;font-size:14px}
+.facts dt{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+.facts dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.track{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.track div{height:6px;border-radius:3px;background:var(--line)}
+.track div.on{background:linear-gradient(90deg,var(--water-2),var(--aqua))}
+.track-l{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:11px;color:var(--muted);margin-top:4px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pinbox{display:flex;align-items:center;gap:10px;background:var(--aqua-soft);border-radius:12px;padding:10px 14px;font-size:13.5px;flex-wrap:wrap}
+.pinbox b{font-family:var(--f-mono);font-size:20px;letter-spacing:.2em}
+.qc{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;background:var(--bg)}
+.qc h4{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.qc .checks{display:grid;gap:8px}
+.qc label{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+.qc label.f{display:grid;gap:5px;font-size:13px;align-items:start}
+[hidden]{display:none!important}
+.qc input[type=checkbox]{width:18px;height:18px;accent-color:var(--good);margin-top:2px;flex:none}
+.qc .row{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.qcrec{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 16px}
+.qcrec b{color:var(--ink)}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kpi dt{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.kpi dd{margin:4px 0 0;font-family:var(--f-display);font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted)}
+.empty h3{color:var(--ink);font-size:18px;margin-bottom:6px}
+.daygroup{display:grid;gap:12px;margin-bottom:22px}
+.daygroup > h3{font-size:15px;color:var(--muted);font-family:var(--f-body);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+
+.setgrid{display:grid;gap:16px;max-width:760px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;z-index:50;max-width:calc(100% - 32px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.ok-panel{display:grid;gap:12px;text-align:left}
+footer{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 36px;color:var(--muted);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.wl{transition:y .35s ease,height .35s ease}
+</style>
+</head><body>
+<header class="hero">
+  <svg class="waves" viewBox="0 0 520 260" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2">
+    <path d="M0 60 Q65 20 130 60 T260 60 T390 60 T520 60"/><path d="M0 110 Q65 70 130 110 T260 110 T390 110 T520 110"/>
+    <path d="M0 160 Q65 120 130 160 T260 160 T390 160 T520 160"/><path d="M0 210 Q65 170 130 210 T260 210 T390 210 T520 210"/></g></svg>
+  <div class="hero-in">
+    <div class="brand">
+      <svg width="44" height="52" viewBox="0 0 44 52" aria-hidden="true">
+        <defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FE7F2"/><stop offset="1" stop-color="#2EC4B6"/></linearGradient></defs>
+        <path d="M22 2 C22 2 4 22 4 33 a18 18 0 0 0 36 0 C40 22 22 2 22 2Z" fill="url(#dg)"/>
+        <g stroke="#063247" stroke-width="2.6" stroke-linecap="round"><path d="M12 30h20"/><path d="M10 37h24"/><path d="M14 44h16"/></g>
+      </svg>
+      <div><h1>Mo<span>Filter</span></h1></div>
+    </div>
+    <p class="tag">Purified drinking water, refilled at your door. Order the litres you need, we drive to you and fill your containers on site.</p>
+    <div class="promise"><span>Purified: RO + UV</span><span>Lab-tested to SANS 241</span><span>Sealed nozzle, sanitised every stop</span><span>Pay by card, EFT or cash</span><span>Serving Pretoria East</span></div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="t-order" aria-selected="true" data-tab="order">Order water</button>
+      <button role="tab" id="t-mine" aria-selected="false" data-tab="mine">My orders<span class="count" id="mineCount" hidden></span></button>
+      <button role="tab" id="t-ops" aria-selected="false" data-tab="ops" hidden>Operations<span class="count" id="opsCount" hidden></span></button>
+      <button role="tab" id="t-settings" aria-selected="false" data-tab="settings" hidden>Prices &amp; settings</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- ORDER -->
+  <section id="p-order" role="tabpanel" aria-labelledby="t-order">
+    <form id="orderForm" class="grid" novalidate>
+      <div class="steps">
+        <div class="banner info" id="captureBar" hidden>
+          <label style="display:flex;gap:10px;align-items:center;font-weight:700;cursor:pointer">
+            <input type="checkbox" id="capture" style="width:18px;height:18px"> Capturing a phone or WhatsApp order for a customer
+          </label>
+        </div>
+
+        <div class="step">
+          <div class="step-h"><b>STEP 1</b><h2>How much water?</h2></div>
+          <div class="litre-line">
+            <input type="number" id="litres" min="5" max="5000" step="5" value="100" inputmode="numeric" aria-label="Litres">
+            <span style="font-weight:700;font-size:18px">litres</span>
+          </div>
+          <input type="range" id="litresRange" min="20" max="2000" step="5" value="100" aria-label="Litres slider">
+          <div class="chips" id="presets">
+            <button type="button" class="chip" data-l="20">20 L</button><button type="button" class="chip" data-l="50">50 L</button>
+            <button type="button" class="chip" data-l="100">100 L</button><button type="button" class="chip" data-l="250">250 L</button>
+            <button type="button" class="chip" data-l="500">500 L</button><button type="button" class="chip" data-l="1000">1 000 L</button>
+          </div>
+          <div class="opts" role="radiogroup" aria-label="Water type">
+            <label class="opt"><input type="radio" name="wtype" value="purified" checked><span><b>Purified</b><small>Reverse osmosis + UV</small></span></label>
+            <label class="opt"><input type="radio" name="wtype" value="alkaline"><span><b>Alkaline</b><small id="alkNote">Purified, mineral-balanced</small></span></label>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-h"><b>STEP 2</b><h2>What are we filling?</h2></div>
+          <p class="note" style="margin:0">Tell us what containers you'll have ready, so the driver brings enough. Containers must be food-grade; we inspect and rinse each one before filling.</p>
+          <div class="row">
+            <label class="f">Your 20 L bottles<input type="number" id="own20" min="0" value="5" inputmode="numeric"></label>
+            <label class="f">Your 5 L bottles<input type="number" id="own5" min="0" value="0" inputmode="numeric"></label>
+            <label class="f">Tank or other (litres)<input type="number" id="tankL" min="0" step="5" value="0" inputmode="numeric"></label>
+          </div>
+          <div class="row">
+            <label class="f">Buy new 20 L bottles <span class="hint" id="c20Note"></span><input type="number" id="new20" min="0" value="0" inputmode="numeric"></label>
+            <label class="f">Buy new 5 L bottles <span class="hint" id="c5Note"></span><input type="number" id="new5" min="0" value="0" inputmode="numeric"></label>
+          </div>
+          <div id="capMsg" class="note"></div>
+        </div>
+
+        <div class="step">
+          <div class="step-h"><b>STEP 3</b><h2>Where and when?</h2></div>
+          <div class="row">
+            <label class="f">Full name<input type="text" id="name" autocomplete="name" required></label>
+            <label class="f">Mobile number<input type="tel" id="phone" autocomplete="tel" placeholder="e.g. 082 123 4567" required></label>
+          </div>
+          <label class="f">Street address<input type="text" id="address" autocomplete="street-address" placeholder="House number and street" required></label>
+          <div class="row">
+            <label class="f">Suburb / area<input type="text" id="suburb" autocomplete="address-level3" required></label>
+            <label class="f">Landmark or gate info <span class="hint">(optional)</span><input type="text" id="landmark" placeholder="Unit 4, blue gate, complex code"></label>
+          </div>
+          <label class="f">Google Maps pin link <span class="hint">(optional, helps the driver)</span><input type="url" id="maplink" placeholder="https://maps.app.goo.gl/…"></label>
+          <div class="row">
+            <label class="f">Delivery date<input type="date" id="date" required></label>
+            <label class="f">Time window<select id="slot">
+              <option>08:00 – 10:00</option><option>10:00 – 12:00</option><option>12:00 – 14:00</option><option>14:00 – 16:00</option><option>16:00 – 18:00</option>
+            </select></label>
+          </div>
+          <p class="note" id="areaNote" style="margin:0"></p>
+        </div>
+
+        <div class="step">
+          <div class="step-h"><b>STEP 4</b><h2>How will you pay?</h2></div>
+          <div class="opts" role="radiogroup" aria-label="Payment method">
+            <label class="opt"><input type="radio" name="pay" value="card" checked><span><b>Card on arrival</b><small>Tap or insert at the van</small></span></label>
+            <label class="opt"><input type="radio" name="pay" value="link"><span><b>Pay online now</b><small>Card or instant EFT via secure link</small></span></label>
+            <label class="opt"><input type="radio" name="pay" value="eft"><span><b>Bank EFT</b><small>Use your order number as reference</small></span></label>
+            <label class="opt"><input type="radio" name="pay" value="cash"><span><b>Cash on arrival</b><small>Exact amount helps</small></span></label>
+          </div>
+          <label class="f">Notes for the driver <span class="hint">(optional)</span><textarea id="notes" placeholder="Dogs on property, call on arrival, tank is behind the garage…"></textarea></label>
+        </div>
+      </div>
+
+      <aside class="quote">
+        <div class="card" style="display:grid;gap:16px">
+          <div class="tankbox">
+            <svg width="92" height="128" viewBox="0 0 92 128" aria-hidden="true">
+              <defs><clipPath id="tankClip"><rect x="10" y="12" width="56" height="108" rx="10"/></clipPath>
+              <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--water)"/><stop offset="1" stop-color="var(--water-2)"/></linearGradient></defs>
+              <rect x="22" y="4" width="32" height="10" rx="3" fill="var(--line)"/>
+              <rect x="10" y="12" width="56" height="108" rx="10" fill="var(--surface-2)" stroke="var(--line)" stroke-width="2"/>
+              <rect id="tankWater" class="wl" x="10" y="80" width="56" height="40" fill="url(#wg)" clip-path="url(#tankClip)"/>
+              <g font-family="JetBrains Mono, monospace" font-size="8" fill="var(--muted)">
+                <text x="70" y="96">250</text><text x="70" y="69">500</text><text x="70" y="42">750</text><text x="70" y="17">1000</text></g>
+              <g stroke="var(--muted)" stroke-width="1" opacity=".5"><path d="M60 93h6M60 66h6M60 39h6"/></g>
+            </svg>
+            <div><div class="big num" id="qLitres">100 <small>L</small></div><div class="note" id="qEquiv">≈ 5 × 20 L bottles</div></div>
+          </div>
+          <div class="lines" id="qLines"></div>
+          <div id="formErr" class="errline" role="alert" hidden></div>
+          <button class="btn full" type="submit" id="submitBtn">Place order</button>
+          <a class="btn full ghost" id="waBtn" href="#" target="_blank" rel="noopener" hidden>Send order on WhatsApp</a>
+          <p class="note" id="waNote" style="margin:0" hidden>Tap the button, then press send in WhatsApp. We confirm your order there with your driver PIN and payment details.</p>
+          <div class="safety-mini">
+            <div><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 7l3 3 7-7" stroke="var(--good)" stroke-width="2" fill="none"/></svg>You get a 4-digit PIN. Only give it to the MoFilter driver at your door.</div>
+            <div><svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 7l3 3 7-7" stroke="var(--good)" stroke-width="2" fill="none"/></svg>Every refill is logged with its batch code and TDS reading.</div>
+          </div>
+        </div>
+      </aside>
+    </form>
+    <div id="orderDone" hidden></div>
+  </section>
+
+  <!-- MY ORDERS -->
+  <section id="p-mine" role="tabpanel" aria-labelledby="t-mine" hidden></section>
+  <!-- OPS -->
+  <section id="p-ops" role="tabpanel" aria-labelledby="t-ops" hidden></section>
+  <!-- SETTINGS -->
+  <section id="p-settings" role="tabpanel" aria-labelledby="t-settings" hidden></section>
+</main>
+<footer>MoFilter · mobile purified-water refills · Prices include water, filling and call-out as shown at checkout.</footer>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function(){
+"use strict";
+const DEFAULTS={perLitre:1.5,alkalineExtra:0.5,callOut:35,freeFrom:100,minLitres:20,c20:85,c5:30,area:"Pretoria East, Gauteng",whatsapp:"081 342 6505",eft:"",payLink:""};
+const STATUSES=["new","confirmed","en_route","refilling","delivered"];
+const SLABEL={new:"Received",confirmed:"Confirmed",en_route:"Driver on the way",refilling:"Refilling on site",delivered:"Delivered",cancelled:"Cancelled"};
+const PAYLABEL={card:"Card on arrival",link:"Online payment link",eft:"Bank EFT",cash:"Cash on arrival"};
+const S={db:null,user:null,uid:null,admin:false,demo:false,settings:{...DEFAULTS},
+  my:{},myTrack:{},all:{},allTrack:{},tab:"order",filter:"open",drafts:{},loaded:false,lastOrder:null};
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const R=n=>"R "+(Math.round(n*100)/100).toLocaleString("en-ZA",{minimumFractionDigits:2,maximumFractionDigits:2});
+const int=(id)=>Math.max(0,Math.floor(Number($(id).value)||0));
+const safeUrl=u=>typeof u==="string"&&/^https:\/\//i.test(u.trim())?u.trim():"";
+function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2600)}
+function today(off=0){const d=new Date();d.setDate(d.getDate()+off);return d.toISOString().slice(0,10)}
+function fmtDate(s){if(!s)return"";const d=new Date(s+"T12:00:00");return d.toLocaleDateString("en-ZA",{weekday:"short",day:"numeric",month:"short"})}
+function newId(){const d=new Date();const p=n=>String(n).padStart(2,"0");const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let r="";for(let i=0;i<4;i++)r+=a[Math.floor(Math.random()*a.length)];return "MF-"+p(d.getMonth()+1)+p(d.getDate())+"-"+r}
+function pin(){return String(Math.floor(1000+Math.random()*9000))}
+
+/* ---------- Tabs ---------- */
+function setTab(t){S.tab=t;for(const b of document.querySelectorAll(".tabs button"))b.setAttribute("aria-selected",String(b.dataset.tab===t));
+  for(const p of ["order","mine","ops","settings"])$("p-"+p).hidden=p!==t;
+  if(t==="mine")renderMine(); if(t==="ops")renderOps(); if(t==="settings")renderSettings();
+  try{localStorage.setItem("mf-tab",t)}catch(e){}}
+document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(b)setTab(b.dataset.tab)});
+
+/* ---------- Quote ---------- */
+function quote(){const s=S.settings;const L=int("litres");const alk=document.querySelector('input[name=wtype]:checked').value==="alkaline";
+  const perL=s.perLitre+(alk?s.alkalineExtra:0);const water=L*perL;const callOut=L>=s.freeFrom?0:s.callOut;
+  const n20=int("new20"),n5=int("new5");const cont=n20*s.c20+n5*s.c5;
+  return {litres:L,waterType:alk?"alkaline":"purified",perLitre:perL,water,callOut,new20:n20,new5:n5,containers:cont,total:water+callOut+cont}}
+function updateQuote(){const q=quote(),s=S.settings;
+  $("qLitres").innerHTML=esc(q.litres.toLocaleString("en-ZA"))+" <small>L</small>";
+  $("qEquiv").textContent="≈ "+Math.ceil(q.litres/20)+" × 20 L bottles";
+  const frac=Math.min(q.litres/1000,1);const h=Math.max(2,frac*108);const w=$("tankWater");w.setAttribute("y",String(120-h));w.setAttribute("height",String(h));
+  let html=`<div><span>${esc(q.litres)} L × ${R(q.perLitre)}</span><span>${R(q.water)}</span></div>`;
+  html+=`<div><span>Call-out fee${q.callOut===0?" (free from "+esc(s.freeFrom)+" L)":""}</span><span>${q.callOut===0?"Free":R(q.callOut)}</span></div>`;
+  if(q.new20)html+=`<div><span>${q.new20} × new 20 L bottle</span><span>${R(q.new20*s.c20)}</span></div>`;
+  if(q.new5)html+=`<div><span>${q.new5} × new 5 L bottle</span><span>${R(q.new5*s.c5)}</span></div>`;
+  html+=`<div class="tot"><span>Total</span><span>${R(q.total)}</span></div>`;
+  if(q.callOut>0&&s.freeFrom>q.litres)html+=`<div class="note"><span>Add ${esc(s.freeFrom-q.litres)} L for free call-out</span><span></span></div>`;
+  $("qLines").innerHTML=html;
+  const cap=(int("own20")+q.new20)*20+(int("own5")+q.new5)*5+int("tankL");
+  const cm=$("capMsg");
+  if(cap<q.litres){cm.className="warnline";cm.textContent=`Your containers hold ${cap} L, but you've ordered ${q.litres} L. Add containers, a tank, or lower the litres.`}
+  else{cm.className="note";cm.textContent=`Container space: ${cap} L ready for ${q.litres} L.`}
+  for(const c of document.querySelectorAll("#presets .chip"))c.setAttribute("aria-pressed",String(Number(c.dataset.l)===q.litres));
+  $("litresRange").value=String(Math.min(2000,Math.max(20,q.litres)));
+  return {q,cap}}
+function applySettingsToForm(){const s=S.settings;
+  $("alkNote").textContent="Mineral-balanced, +"+R(s.alkalineExtra)+"/L";
+  $("c20Note").textContent="("+R(s.c20)+" each)";$("c5Note").textContent="("+R(s.c5)+" each)";
+  $("litres").min=String(s.minLitres);
+  $("areaNote").textContent=s.area?("We currently deliver in: "+s.area+"."):(S.admin?"Tip: add your service area under Prices & settings so customers see it here.":"");
+  updateQuote()}
+$("orderForm").addEventListener("input",e=>{if(e.target.id==="litresRange")$("litres").value=e.target.value;updateQuote()});
+$("presets").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;$("litres").value=c.dataset.l;updateQuote()});
+
+/* ---------- Place order ---------- */
+$("orderForm").addEventListener("submit",async e=>{e.preventDefault();const err=$("formErr");err.hidden=true;
+  const {q,cap}=updateQuote();const s=S.settings;
+  const v=id=>$(id).value.trim();
+  const problems=[];
+  if(q.litres<s.minLitres)problems.push(`Minimum order is ${s.minLitres} L.`);
+  if(!v("name"))problems.push("Add the customer's name.");
+  if(!/^[+0-9 ()-]{9,}$/.test(v("phone")))problems.push("Add a valid mobile number.");
+  if(!v("address")||!v("suburb"))problems.push("Add the street address and suburb.");
+  if(!v("date")||v("date")<today())problems.push("Pick a delivery date from today onward.");
+  if(cap<q.litres)problems.push("Container space is less than the litres ordered.");
+  if(v("maplink")&&!safeUrl(v("maplink")))problems.push("The map link must start with https://");
+  if(problems.length){err.textContent=problems.join(" ");err.hidden=false;return}
+  const capture=S.admin&&$("capture").checked;
+  const o={id:newId(),createdAt:new Date().toISOString(),channel:capture?"phone":"app",
+    name:v("name"),phone:v("phone"),address:v("address"),suburb:v("suburb"),landmark:v("landmark"),mapLink:safeUrl(v("maplink")),
+    litres:q.litres,waterType:q.waterType,own20:int("own20"),own5:int("own5"),tankL:int("tankL"),new20:q.new20,new5:q.new5,
+    date:v("date"),slot:$("slot").value,payMethod:document.querySelector('input[name=pay]:checked').value,notes:v("notes"),
+    pricing:{perLitre:q.perLitre,water:q.water,callOut:q.callOut,containers:q.containers,total:q.total},pin:pin()};
+  const btn=$("submitBtn");btn.disabled=true;btn.textContent="Placing order…";
+  try{
+    const key=capture?"desk":S.uid;
+    if(S.demo){(S.all[key||"demo-you"] ||= {orders:{}}).orders[o.id]=o; if(!capture){(S.my.orders ||= {})[o.id]=o}}
+    else{
+      if(!key)throw new Error("signin");
+      await writeMerge("orders/"+key,{orders:{[o.id]:o}});
+    }
+    S.lastOrder={...o,capture};showDone();toast("Order "+o.id+" placed");
+  }catch(ex){S.pub=true;applyPub();err.textContent=ex&&ex.message==="signin"?"We couldn't save this order online. Tap “Send order on WhatsApp” below instead.":
+     (ex&&ex.code==="invalid_argument"?"Orders can't be saved online from this view. Tap “Send order on WhatsApp” below instead.":"The order didn't save. Check your connection and try again.");err.hidden=false}
+  finally{btn.disabled=false;btn.textContent="Place order";renderAll()}
+});
+function payInstructions(o){const s=S.settings;
+  if(o.payMethod==="link"){const u=safeUrl(s.payLink);return u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Pay ${R(o.pricing.total)} securely</a><span class="note">Use reference <b class="mono">${esc(o.id)}</b>.</span>`:`<span class="note">We'll send a secure payment link to ${esc(o.phone)} once your order is confirmed.</span>`}
+  if(o.payMethod==="eft")return s.eft?`<span class="note">Pay ${R(o.pricing.total)} to:</span><span class="mono" style="white-space:pre-line">${esc(s.eft)}</span><span class="note">Reference: <b class="mono">${esc(o.id)}</b></span>`:`<span class="note">We'll send banking details to ${esc(o.phone)}. Reference: <b class="mono">${esc(o.id)}</b></span>`;
+  if(o.payMethod==="cash")return `<span class="note">Have ${R(o.pricing.total)} ready for the driver.</span>`;
+  return `<span class="note">The driver brings a card machine. Total ${R(o.pricing.total)}.</span>`}
+function showDone(){const o=S.lastOrder;$("orderForm").hidden=true;const d=$("orderDone");d.hidden=false;
+  d.innerHTML=`<div class="card ok-panel" style="max-width:640px">
+    <span class="pill new" style="justify-self:start">Order received</span>
+    <h2 style="font-size:26px">${o.capture?"Order captured for "+esc(o.name):"Thanks, "+esc(o.name.split(" ")[0])+". Your water is booked."}</h2>
+    <dl class="facts"><div><dt>Order</dt><dd class="mono">${esc(o.id)}</dd></div><div><dt>Water</dt><dd>${esc(o.litres)} L ${esc(o.waterType)}</dd></div>
+    <div><dt>When</dt><dd>${esc(fmtDate(o.date))}, ${esc(o.slot)}</dd></div><div><dt>Total</dt><dd>${R(o.pricing.total)}</dd></div></dl>
+    <div class="pinbox">Driver PIN <b>${esc(o.pin)}</b><span>${o.capture?"Send this PIN to the customer.":"Give it only to the MoFilter driver at your door."}</span></div>
+    <div style="display:grid;gap:6px">${payInstructions(o)}</div>
+    <div class="actions"><button type="button" class="btn" data-act="again">${o.capture?"Capture another order":"Place another order"}</button>
+    <button type="button" class="btn ghost" data-act="gotab" data-tab="${o.capture?"ops":"mine"}">${o.capture?"Open operations":"Track my order"}</button></div></div>`}
+function resetForm(){S.lastOrder=null;$("orderDone").hidden=true;$("orderForm").hidden=false;
+  for(const id of ["name","phone","address","suburb","landmark","maplink","notes"])$(id).value="";
+  $("new20").value="0";$("new5").value="0";$("date").value=today(1);updateQuote()}
+
+/* ---------- DB helpers ---------- */
+const chains={};
+function writeMerge(path,body){chains[path]=(chains[path]||Promise.resolve()).catch(()=>{}).then(async()=>{
+  const ref=S.db.doc(path);const snap=await ref.get();if(snap.exists)await ref.update(body);else await ref.set(body)});return chains[path]}
+async function setTrack(key,oid,patch){
+  if(S.demo){((S.allTrack[key] ||= {orders:{}}).orders[oid] ||= {});Object.assign(S.allTrack[key].orders[oid],patch);renderAll();return}
+  try{await writeMerge("track/"+key,{orders:{[oid]:patch}})}catch(e){toast(e&&e.code==="invalid_argument"?"Only the owner or editors can update orders.":"Update didn't save. Try again.")}}
+
+/* ---------- Order views ---------- */
+function trackBar(st){const i=STATUSES.indexOf(st);return `<div><div class="track">${STATUSES.map((s,k)=>`<div class="${k<=i?"on":""}"></div>`).join("")}</div>
+  <div class="track-l">${STATUSES.map(s=>`<span>${esc(SLABEL[s])}</span>`).join("")}</div></div>`}
+function qcRecord(t){const q=t&&t.safety;if(!q||!q.batch)return"";return `<div class="qcrec"><span>Batch <b class="mono">${esc(q.batch)}</b></span><span>TDS <b class="mono">${esc(q.tds)} ppm</b></span><span>Containers inspected and rinsed</span><span>Nozzle sanitised</span>${q.at?`<span>Filled ${esc(new Date(q.at).toLocaleString("en-ZA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}</span>`:""}</div>`}
+function myOrders(){const m=(S.demo?S.my.orders:(S.my.orders))||{};const t=(S.myTrack.orders)||{};
+  return Object.values(m).map(o=>({o,t:t[o.id]||{}})).sort((a,b)=>b.o.createdAt.localeCompare(a.o.createdAt))}
+function renderMine(){const p=$("p-mine");const list=myOrders();
+  const openN=list.filter(x=>!["delivered","cancelled"].includes(x.t.status||"new")).length;const mc=$("mineCount");mc.hidden=!openN;mc.textContent=String(openN);
+  if(S.tab!=="mine")return;
+  let h=`<div class="sec-h"><h2>My orders</h2>${S.settings.whatsapp?`<span class="note">Questions? WhatsApp <b class="mono" style="user-select:all">${esc(S.settings.whatsapp)}</b></span>`:""}</div>`;
+  if(!S.demo&&!S.uid){p.innerHTML=h+`<div class="empty"><h3>Sign in to see your orders</h3><p>Orders are linked to your claude.ai account.</p></div>`;return}
+  if(!list.length){p.innerHTML=h+`<div class="empty"><h3>No orders yet</h3><p>Your refills will show up here with live status, your driver PIN and the quality record of each fill.</p><button class="btn" data-act="gotab" data-tab="order">Order water</button></div>`;return}
+  h+=`<div class="olist">`+list.map(({o,t})=>{const st=t.status||"new";return `<article class="ocard">
+    <div class="ohead"><div><div class="oid">${esc(o.id)}</div><h3>${esc(o.litres)} L ${esc(o.waterType)} · ${esc(fmtDate(o.date))}, ${esc(o.slot)}</h3></div>
+    <div class="actions"><span class="pill ${esc(st)}">${esc(SLABEL[st]||st)}</span><span class="pill ${t.paid?"paid":"unpaid"}">${t.paid?"Paid":"Not paid yet"}</span></div></div>
+    ${st!=="cancelled"?trackBar(st):""}
+    <dl class="facts"><div><dt>Address</dt><dd>${esc(o.address)}, ${esc(o.suburb)}</dd></div><div><dt>Payment</dt><dd>${esc(PAYLABEL[o.payMethod])}</dd></div><div><dt>Total</dt><dd>${R(o.pricing.total)}</dd></div></dl>
+    ${st==="delivered"?qcRecord(t):(st!=="cancelled"?`<div class="pinbox">Driver PIN <b>${esc(o.pin)}</b><span>Share only with the MoFilter driver at your door.</span></div>`:"")}
+    ${!t.paid&&st!=="cancelled"?`<div style="display:grid;gap:6px">${payInstructions(o)}</div>`:""}
+    ${st==="new"&&!o.cancelRequested?`<div class="actions"><button class="btn bad sm" data-act="reqcancel" data-id="${esc(o.id)}">Request cancellation</button></div>`:""}
+    ${o.cancelRequested&&st!=="cancelled"?`<p class="warnline" style="margin:0">Cancellation requested. We'll confirm shortly.</p>`:""}
+  </article>`}).join("")+`</div>`;
+  p.innerHTML=h}
+
+function allOrders(){const out=[];for(const key of Object.keys(S.all)){const m=(S.all[key]&&S.all[key].orders)||{};const tr=(S.allTrack[key]&&S.allTrack[key].orders)||{};
+  for(const o of Object.values(m)){if(o&&o.id)out.push({key,o,t:tr[o.id]||{}})}}
+  return out.sort((a,b)=>(a.o.date+a.o.slot).localeCompare(b.o.date+b.o.slot)||a.o.createdAt.localeCompare(b.o.createdAt))}
+function draft(id,t){return S.drafts[id] ||= {inspected:false,sanitised:false,tds:"",batch:(t.safety&&t.safety.batch)||"",pin:"",driver:t.driver||""}}
+function renderOps(){const all=allOrders();
+  const open=all.filter(x=>!["delivered","cancelled"].includes(x.t.status||"new"));
+  const oc=$("opsCount");oc.hidden=!open.length;oc.textContent=String(open.length);
+  if(S.tab!=="ops")return;
+  const td=today();
+  const litresToday=open.filter(x=>x.o.date===td).reduce((a,x)=>a+x.o.litres,0);
+  const collected=all.filter(x=>x.t.paid).reduce((a,x)=>a+x.o.pricing.total,0);
+  const outstanding=all.filter(x=>!x.t.paid&&(x.t.status||"new")!=="cancelled").reduce((a,x)=>a+x.o.pricing.total,0);
+  const delivered=all.filter(x=>x.t.status==="delivered").reduce((a,x)=>a+x.o.litres,0);
+  let h=`<div class="sec-h"><h2>Operations</h2><button class="btn sm" data-act="capture">+ Capture phone order</button></div>
+  <dl class="kpis"><div class="kpi"><dt>Open orders</dt><dd>${open.length}</dd></div><div class="kpi"><dt>Litres due today</dt><dd>${litresToday.toLocaleString("en-ZA")} L</dd></div>
+  <div class="kpi"><dt>Collected</dt><dd>${R(collected)}</dd></div><div class="kpi"><dt>Outstanding</dt><dd>${R(outstanding)}</dd></div><div class="kpi"><dt>Litres delivered</dt><dd>${delivered.toLocaleString("en-ZA")} L</dd></div></dl>
+  <div class="toolbar" role="group" aria-label="Filter orders">${[["open","Open"],["today","Today"],["unpaid","Unpaid"],["delivered","Delivered"],["all","All"]].map(([k,l])=>`<button class="chip" aria-pressed="${S.filter===k}" data-act="filter" data-f="${k}">${l}</button>`).join("")}</div>`;
+  let rows=all;
+  if(S.filter==="open")rows=open;else if(S.filter==="today")rows=all.filter(x=>x.o.date===td&&(x.t.status||"new")!=="cancelled");
+  else if(S.filter==="unpaid")rows=all.filter(x=>!x.t.paid&&(x.t.status||"new")!=="cancelled");else if(S.filter==="delivered")rows=all.filter(x=>x.t.status==="delivered").reverse();
+  if(!all.length){h+=`<div class="empty"><h3>No orders yet</h3><p>New customer orders appear here instantly, grouped by delivery day and time window. Phone and WhatsApp orders can be captured with the button above.</p></div>`}
+  else if(!rows.length){h+=`<div class="empty"><h3>Nothing in this view</h3><p>Try another filter.</p></div>`}
+  else{const groups={};for(const r of rows)(groups[r.o.date] ||= []).push(r);
+    for(const d of Object.keys(groups)){const g=groups[d];const L=g.reduce((a,x)=>a+x.o.litres,0);
+      h+=`<div class="daygroup"><h3>${esc(fmtDate(d))}${d===td?" · today":""} · ${g.length} stop${g.length>1?"s":""} · ${L.toLocaleString("en-ZA")} L</h3>${g.map(opsCard).join("")}</div>`}}
+  const p=$("p-ops");const a=document.activeElement;const fid=a&&a.id,sel=a&&a.selectionStart;
+  p.innerHTML=h;
+  if(fid&&$(fid)){$(fid).focus();try{if(sel!=null)$(fid).setSelectionRange(sel,sel)}catch(e){}}}
+function opsCard({key,o,t}){const st=t.status||"new";const i=STATUSES.indexOf(st);const d=draft(o.id,t);
+  const nxt=st==="cancelled"?null:STATUSES[i+1];
+  const qcReady=d.inspected&&d.sanitised&&d.tds!==""&&Number(d.tds)>=0&&d.batch.trim()&&d.pin.trim()===o.pin;
+  const attn=o.cancelRequested&&st!=="cancelled";
+  const mapU=safeUrl(o.mapLink);
+  let act="";
+  if(st==="new")act=`<button class="btn sm" data-act="status" data-k="${esc(key)}" data-id="${esc(o.id)}" data-s="confirmed">Confirm order</button>`;
+  else if(st==="confirmed")act=`<button class="btn sm" data-act="status" data-k="${esc(key)}" data-id="${esc(o.id)}" data-s="en_route">Driver leaving</button>`;
+  else if(st==="en_route")act=`<button class="btn sm" data-act="status" data-k="${esc(key)}" data-id="${esc(o.id)}" data-s="refilling">Arrived · start refill</button>`;
+  const qc=(st==="en_route"||st==="refilling")?`<div class="qc"><h4>Refill safety check</h4>
+    <div class="checks">
+      <label><input type="checkbox" id="qi-${esc(o.id)}" data-qc="inspected" data-id="${esc(o.id)}" ${d.inspected?"checked":""}>Containers inspected: food-grade, clean, no cracks or odour; rinsed with purified water</label>
+      <label><input type="checkbox" id="qs-${esc(o.id)}" data-qc="sanitised" data-id="${esc(o.id)}" ${d.sanitised?"checked":""}>Fill nozzle sanitised and gloves on before filling</label></div>
+    <div class="row">
+      <label class="f">TDS reading (ppm)<input type="number" min="0" id="qt-${esc(o.id)}" data-qc="tds" data-id="${esc(o.id)}" value="${esc(d.tds)}" inputmode="numeric"></label>
+      <label class="f">Tank batch code<input type="text" id="qb-${esc(o.id)}" data-qc="batch" data-id="${esc(o.id)}" value="${esc(d.batch)}" placeholder="e.g. B-1205-A"></label>
+      <label class="f">Customer PIN<input type="text" id="qp-${esc(o.id)}" data-qc="pin" data-id="${esc(o.id)}" value="${esc(d.pin)}" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+      <label class="f">Driver<input type="text" id="qd-${esc(o.id)}" data-qc="driver" data-id="${esc(o.id)}" value="${esc(d.driver)}"></label></div>
+    ${d.pin&&d.pin.length===4&&d.pin!==o.pin?`<p class="errline" style="margin:0">PIN doesn't match. Don't fill until the customer confirms the right PIN.</p>`:""}
+    ${d.tds!==""&&Number(d.tds)>100?`<p class="warnline" style="margin:0">TDS above 100 ppm is high for RO water. Check the membrane before filling.</p>`:""}
+    <div class="actions"><button class="btn good sm" data-act="deliver" data-k="${esc(key)}" data-id="${esc(o.id)}" ${qcReady?"":"disabled"}>Complete refill · mark delivered</button>
+    ${qcReady?"":`<span class="note">Tick both checks, record TDS and batch, and verify the PIN to complete.</span>`}</div></div>`:"";
+  return `<article class="ocard${attn?" attn":""}">
+    <div class="ohead"><div><div class="oid">${esc(o.id)} · ${o.channel==="phone"?"phone order":"app order"}</div><h3>${esc(o.name)} · ${esc(o.litres)} L ${esc(o.waterType)}</h3></div>
+      <div class="actions"><span class="pill ${esc(st)}">${esc(SLABEL[st]||st)}</span><span class="pill ${t.paid?"paid":"unpaid"}">${t.paid?"Paid":"Unpaid"}</span></div></div>
+    ${attn?`<p class="warnline" style="margin:0">Customer asked to cancel this order.</p>`:""}
+    <dl class="facts">
+      <div><dt>Window</dt><dd>${esc(o.slot)}</dd></div>
+      <div><dt>Address</dt><dd>${esc(o.address)}, ${esc(o.suburb)}${o.landmark?" · "+esc(o.landmark):""}${mapU?` · <a href="${esc(mapU)}" target="_blank" rel="noopener">map pin</a>`:""}</dd></div>
+      <div><dt>Phone</dt><dd class="mono" style="user-select:all">${esc(o.phone)}</dd></div>
+      <div><dt>Containers</dt><dd>${[o.own20?o.own20+"×20 L":"",o.own5?o.own5+"×5 L":"",o.tankL?o.tankL+" L tank":"",o.new20?"+"+o.new20+" new 20 L":"",o.new5?"+"+o.new5+" new 5 L":""].filter(Boolean).map(esc).join(", ")||"–"}</dd></div>
+      <div><dt>Payment</dt><dd>${esc(PAYLABEL[o.payMethod])} · ${R(o.pricing.total)}${t.payRef?` · ref ${esc(t.payRef)}`:""}</dd></div>
+      ${o.notes?`<div><dt>Notes</dt><dd>${esc(o.notes)}</dd></div>`:""}
+    </dl>
+    ${st==="delivered"?qcRecord(t)+(t.driver?`<div class="note">Driver: ${esc(t.driver)}</div>`:""):""}
+    ${qc}
+    <div class="actions">${act}
+      ${t.paid?`<button class="btn ghost sm" data-act="unpaid" data-k="${esc(key)}" data-id="${esc(o.id)}">Undo paid</button>`:(st!=="cancelled"?`<button class="btn ghost sm" data-act="paid" data-k="${esc(key)}" data-id="${esc(o.id)}">Mark paid</button>`:"")}
+      ${st!=="delivered"&&st!=="cancelled"?`<button class="btn bad sm" data-act="cancel" data-k="${esc(key)}" data-id="${esc(o.id)}">Cancel</button>`:""}
+    </div></article>`}
+
+/* ---------- Settings ---------- */
+function renderSettings(){if(S.tab!=="settings")return;const s=S.settings;
+  const f=(id,label,val,type="number",hint="",step="0.01")=>`<label class="f">${label}${hint?` <span class="hint">${hint}</span>`:""}<input type="${type}" id="s-${id}" value="${esc(val)}" ${type==="number"?`step="${step}" min="0"`:""}></label>`;
+  $("p-settings").innerHTML=`<div class="sec-h"><h2>Prices &amp; settings</h2></div>
+  <form id="setForm" class="setgrid" novalidate>
+    <div class="step"><div class="step-h"><h2>Pricing</h2></div>
+      <div class="row">${f("perLitre","Price per litre (R)",s.perLitre)}${f("alkalineExtra","Alkaline surcharge per litre (R)",s.alkalineExtra)}${f("minLitres","Minimum order (L)",s.minLitres,"number","","5")}</div>
+      <div class="row">${f("callOut","Call-out fee (R)",s.callOut)}${f("freeFrom","Free call-out from (L)",s.freeFrom,"number","","5")}</div>
+      <div class="row">${f("c20","New 20 L bottle (R)",s.c20)}${f("c5","New 5 L bottle (R)",s.c5)}</div></div>
+    <div class="step"><div class="step-h"><h2>Payments &amp; contact</h2></div>
+      ${f("payLink","Online payment link","" + s.payLink,"url","(https link from Yoco, Payfast, Ozow or your bank)")}
+      <label class="f">EFT banking details <span class="hint">(shown to customers who choose EFT)</span><textarea id="s-eft" placeholder="Bank, account name, account number, branch code">${esc(s.eft)}</textarea></label>
+      <div class="row">${f("whatsapp","WhatsApp / support number",s.whatsapp,"text")}${f("area","Service area",s.area,"text","(e.g. suburbs you cover)")}</div></div>
+    <div id="setErr" class="errline" hidden></div>
+    <div class="actions"><button class="btn" type="submit">Save settings</button><span class="note">Changes apply to new orders immediately. Existing orders keep the price they were booked at.</span></div>
+  </form>`;
+  $("setForm").addEventListener("submit",async e=>{e.preventDefault();const g=id=>$("s-"+id).value.trim();const n=id=>Math.max(0,Number(g(id))||0);
+    const err=$("setErr");err.hidden=true;
+    if(g("payLink")&&!safeUrl(g("payLink"))){err.textContent="The payment link must start with https://";err.hidden=false;return}
+    const ns={perLitre:n("perLitre"),alkalineExtra:n("alkalineExtra"),minLitres:n("minLitres"),callOut:n("callOut"),freeFrom:n("freeFrom"),c20:n("c20"),c5:n("c5"),
+      payLink:g("payLink"),eft:$("s-eft").value.trim(),whatsapp:g("whatsapp"),area:g("area")};
+    try{if(!S.demo)await S.db.doc("settings/pricing").set(ns);S.settings={...DEFAULTS,...ns};applySettingsToForm();toast("Settings saved")}
+    catch(ex){err.textContent="Settings didn't save. Only the owner or editors can change prices.";err.hidden=false}})}
+
+/* ---------- Events ---------- */
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act;
+  if(a==="gotab"){if(S.lastOrder)resetForm();setTab(b.dataset.tab)}
+  else if(a==="again")resetForm();
+  else if(a==="capture"){resetForm();$("capture").checked=true;setTab("order");$("name").focus()}
+  else if(a==="filter"){S.filter=b.dataset.f;renderOps()}
+  else if(a==="status"){await setTrack(b.dataset.k,b.dataset.id,{status:b.dataset.s,statusAt:new Date().toISOString()});toast(SLABEL[b.dataset.s])}
+  else if(a==="paid"){await setTrack(b.dataset.k,b.dataset.id,{paid:true,paidAt:new Date().toISOString()});toast("Marked paid")}
+  else if(a==="unpaid"){await setTrack(b.dataset.k,b.dataset.id,{paid:false});toast("Marked unpaid")}
+  else if(a==="cancel"){if(b.dataset.confirm!=="1"){b.dataset.confirm="1";b.textContent="Tap again to cancel";setTimeout(()=>{if(b.isConnected){b.dataset.confirm="";b.textContent="Cancel"}},3500);return}
+    await setTrack(b.dataset.k,b.dataset.id,{status:"cancelled",statusAt:new Date().toISOString()});toast("Order cancelled")}
+  else if(a==="deliver"){const d=S.drafts[b.dataset.id];
+    await setTrack(b.dataset.k,b.dataset.id,{status:"delivered",statusAt:new Date().toISOString(),driver:d.driver.trim(),
+      safety:{inspected:true,sanitised:true,tds:Number(d.tds),batch:d.batch.trim(),pinVerified:true,at:new Date().toISOString()}});
+    delete S.drafts[b.dataset.id];toast("Refill complete")}
+  else if(a==="reqcancel"){const id=b.dataset.id;
+    if(S.demo){S.my.orders[id].cancelRequested=true;renderAll();return}
+    try{await writeMerge("orders/"+S.uid,{orders:{[id]:{cancelRequested:true}}});toast("Cancellation requested")}catch(ex){toast("Couldn't send the request. Try again.")}}
+});
+$("p-ops").addEventListener("input",e=>{const el=e.target;if(!el.dataset.qc)return;const d=S.drafts[el.dataset.id];if(!d)return;
+  d[el.dataset.qc]=el.type==="checkbox"?el.checked:el.value;renderOps()});
+
+/* ---------- Data wiring ---------- */
+function renderAll(){renderMine();renderOps()}
+function showBanner(msg,cls){const b=$("banner");b.className="banner"+(cls?" "+cls:"");b.textContent=msg;b.hidden=!msg}
+function showAdminUI(){$("t-ops").hidden=false;$("t-settings").hidden=false;$("captureBar").hidden=false}
+function enterDemo(){if(S.db||S.demo)return;S.demo=true;S.admin=true;showAdminUI();
+  showBanner("Preview mode: the order database isn't connected in this view, so the example orders below are not real and nothing you enter is saved.");
+  const ex=(n,L,sub,slot,st,paid,pm)=>{const id=newId();return {id,createdAt:new Date().toISOString(),channel:"app",name:n,phone:"082 000 0000",address:"Example street",suburb:sub,landmark:"",mapLink:"",
+    litres:L,waterType:"purified",own20:Math.ceil(L/20),own5:0,tankL:0,new20:0,new5:0,date:today(),slot,payMethod:pm,notes:"Example order",pricing:{perLitre:1.5,water:L*1.5,callOut:L>=100?0:35,containers:0,total:L*1.5+(L>=100?0:35)},pin:"1234",_st:st,_paid:paid}};
+  const os=[ex("Example customer A",100,"Example suburb 1","08:00 – 10:00","confirmed",false,"card"),ex("Example customer B",500,"Example suburb 2","10:00 – 12:00","en_route",true,"link"),ex("Example customer C",40,"Example suburb 1","14:00 – 16:00","new",false,"cash")];
+  S.all={demo:{orders:{}}};S.allTrack={demo:{orders:{}}};
+  for(const o of os){S.all.demo.orders[o.id]=o;S.allTrack.demo.orders[o.id]={status:o._st,paid:o._paid}}
+  S.my={orders:{}};renderAll();applySettingsToForm()}
+
+async function init(){
+  $("date").min=today();$("date").value=today(1);applySettingsToForm();
+  let saved=null;try{saved=localStorage.getItem("mf-tab")}catch(e){}
+  S.pub=true;applyPub();showBanner("Fill in the form and tap “Send order on WhatsApp”. We confirm every order on WhatsApp.","info");return;
+  const c=window.claude;
+  const [db,user]=await Promise.all([c.use("db"),c.use("user")]);
+  if(!db){enterDemo();return}
+  S.db=db;S.user=user;S.uid=user?await user.id():null;S.admin=user?await user.canEdit():false;
+  if(S.admin)showAdminUI();
+  const cw=user?await user.can("data.write"):null;S.pub=!S.admin&&cw!==true;applyPub();
+  if(S.pub)showBanner("Fill in the form and tap “Send order on WhatsApp”. We confirm every order on WhatsApp.","info");
+  const slow=setTimeout(()=>{if(!S.loaded)showBanner("Can't reach the order database yet. Orders may not show until the connection returns.")},10000);
+  const done=()=>{S.loaded=true;clearTimeout(slow);if($("banner").textContent.startsWith("Can't reach"))showBanner("")};
+  const onErr=()=>{done();showBanner("Live updates stopped. Reload the page to reconnect.")};
+  db.doc("settings/pricing").onSnapshot(s=>{if(!s.metadata.fromCache)done();S.settings={...DEFAULTS,...(s.exists?s.data():{})};applySettingsToForm();renderAll()},onErr);
+  if(S.uid){
+    db.doc("orders/"+S.uid).onSnapshot(s=>{if(!s.metadata.fromCache)done();S.my=s.exists?s.data():{};renderMine()},onErr);
+    db.doc("track/"+S.uid).onSnapshot(s=>{S.myTrack=s.exists?s.data():{};renderMine()},onErr);
+  }
+  if(S.admin){
+    db.collection("orders").onSnapshot(q=>{if(!q.metadata.fromCache)done();const m={};for(const d of q.docs)m[d.id]=d.data();S.all=m;renderOps()},onErr);
+    db.collection("track").onSnapshot(q=>{const m={};for(const d of q.docs)m[d.id]=d.data();S.allTrack=m;renderAll()},onErr);
+  }
+  if(saved&&(saved==="mine"||(S.admin&&(saved==="ops"||saved==="settings"))))setTab(saved);
+}
+function waNumber(){const d=String(S.settings.whatsapp||"").replace(/\D/g,"");if(!d)return"";return d.startsWith("0")?"27"+d.slice(1):d}
+function applyPub(){const n=waNumber();const wa=$("waBtn");wa.hidden=!n;wa.className=S.pub?"btn full":"btn full ghost";$("submitBtn").hidden=!!S.pub;$("waNote").hidden=!(S.pub&&n);$("t-mine").hidden=!!S.pub}
+$("waBtn").addEventListener("click",e=>{
+  const err=$("formErr");err.hidden=true;const {q,cap}=updateQuote();const s=S.settings;const v=id=>$(id).value.trim();const p=[];
+  if(q.litres<s.minLitres)p.push(`Minimum order is ${s.minLitres} L.`);
+  if(!v("name"))p.push("Add your name.");
+  if(!/^[+0-9 ()-]{9,}$/.test(v("phone")))p.push("Add a valid mobile number.");
+  if(!v("address")||!v("suburb"))p.push("Add your street address and suburb.");
+  if(!v("date")||v("date")<today())p.push("Pick a delivery date from today onward.");
+  if(cap<q.litres)p.push("Container space is less than the litres ordered.");
+  if(v("maplink")&&!safeUrl(v("maplink")))p.push("The map link must start with https://");
+  if(p.length){e.preventDefault();err.textContent=p.join(" ");err.hidden=false;return}
+  const cont=[int("own20")?int("own20")+" x 20 L bottles":"",int("own5")?int("own5")+" x 5 L bottles":"",int("tankL")?int("tankL")+" L tank":"",q.new20?"buy "+q.new20+" new 20 L":"",q.new5?"buy "+q.new5+" new 5 L":""].filter(Boolean).join(", ");
+  const lines=["Hi MoFilter, I'd like to order water.","","Water: "+q.litres+" L "+q.waterType,"Containers: "+(cont||"-"),"Estimated total: "+R(q.total),"","Name: "+v("name"),"Mobile: "+v("phone"),"Address: "+v("address")+", "+v("suburb"),
+    v("landmark")?"Landmark: "+v("landmark"):"",v("maplink")?"Map pin: "+v("maplink"):"","Delivery: "+fmtDate(v("date"))+", "+$("slot").value,"Payment: "+PAYLABEL[document.querySelector('input[name=pay]:checked').value],v("notes")?"Notes: "+v("notes"):""].filter((l,i,a)=>l!==""||(a[i-1]!==""&&i<a.length-1));
+  $("waBtn").href="https://wa.me/"+waNumber()+"?text="+encodeURIComponent(lines.join("\n"));
+  toast("Opening WhatsApp. Press send to place your order.");
+});
+init();
+})();
+</script>
+</body></html>
